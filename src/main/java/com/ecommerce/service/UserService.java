@@ -9,6 +9,7 @@ import com.ecommerce.exception.ResourceNotFoundException;
 import com.ecommerce.model.User;
 import com.ecommerce.model.UserRole;
 import com.ecommerce.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,9 +19,11 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -49,7 +52,7 @@ public class UserService {
         User user = new User(
                 request.name().trim(),
                 normalizedEmail,
-                request.password(),
+                passwordEncoder.encode(request.password()),
                 request.address(),
                 request.role() != null ? request.role() : UserRole.CUSTOMER
         );
@@ -67,7 +70,7 @@ public class UserService {
         existing.setName(request.name().trim());
         existing.setEmail(normalizedEmail);
         if (request.password() != null && !request.password().isBlank()) {
-            existing.setPassword(request.password());
+            existing.setPassword(passwordEncoder.encode(request.password()));
         }
         existing.setAddress(request.address());
         if (request.role() != null) {

@@ -10,6 +10,7 @@ import com.ecommerce.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -26,14 +27,17 @@ public class DataSeeder implements CommandLineRunner {
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(
             CategoryRepository categoryRepository,
             ProductRepository productRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -57,8 +61,8 @@ public class DataSeeder implements CommandLineRunner {
 
         if (userRepository.count() == 0) {
             List<User> sampleUsers = List.of(
-                    new User("Admin User", "admin@ecommerce.com", "admin123", "100 Main St, Colombo", UserRole.ADMIN),
-                    new User("John Doe", "john@ecommerce.com", "john123", "42 Galle Rd, Colombo", UserRole.CUSTOMER)
+                    new User("Admin User", "admin@ecommerce.com", passwordEncoder.encode("admin123"), "100 Main St, Colombo", UserRole.ADMIN),
+                    new User("John Doe", "john@ecommerce.com", passwordEncoder.encode("john123"), "42 Galle Rd, Colombo", UserRole.CUSTOMER)
             );
             userRepository.saveAll(sampleUsers);
             log.info("Seeded {} sample users into the database.", sampleUsers.size());
