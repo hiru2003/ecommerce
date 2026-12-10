@@ -2,12 +2,15 @@ package com.ecommerce.controller;
 
 import com.ecommerce.model.Product;
 import com.ecommerce.service.ProductService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/products")
@@ -20,50 +23,48 @@ public class ProductController {
         this.productService = productService;
     }
 
-    // 1. GET all products (or search by name if ?name=... query param is provided)
-    // URL: GET http://localhost:8080/api/products or /api/products?name=headset
+    // 1. GET all products (supports pagination, sorting, and optional ?name=... search)
+    // Example: GET http://localhost:8080/api/products?page=0&size=5&sort=price,asc
+    // Example: GET http://localhost:8080/api/products?name=headset&page=0&size=5
     @GetMapping
-    public ResponseEntity<List<Product>> getAllProducts(@RequestParam(required = false) String name) {
+    public ResponseEntity<Page<Product>> getAllProducts(
+            @RequestParam(required = false) String name,
+            @PageableDefault(size = 10, sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
         if (name != null && !name.trim().isEmpty()) {
-            return ResponseEntity.ok(productService.searchProductsByName(name));
+            return ResponseEntity.ok(productService.searchProductsByName(name.trim(), pageable));
         }
-        return ResponseEntity.ok(productService.getAllProducts());
+        return ResponseEntity.ok(productService.getAllProducts(pageable));
     }
 
     // 2. GET a single product by ID
     // URL: GET http://localhost:8080/api/products/1
     @GetMapping("/{id}")
     public ResponseEntity<Product> getProductById(@PathVariable Long id) {
-        return productService.getProductById(id)
-                .map(product -> ResponseEntity.ok(product))
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+        return ResponseEntity.ok(productService.getProductById(id));
     }
 
-    // 3. POST - Create a new product
+    // 3. POST - Create a new product (validated with @Valid)
     // URL: POST http://localhost:8080/api/products
     @PostMapping
-    public ResponseEntity<Product> createProduct(@RequestBody Product product) {
+    public ResponseEntity<Product> createProduct(@Valid @RequestBody Product product) {
         Product createdProduct = productService.createProduct(product);
         return ResponseEntity.status(HttpStatus.CREATED).body(createdProduct);
     }
 
-    // 4. PUT - Update an existing product by ID
+    // 4. PUT - Update an existing product by ID (validated with @Valid)
     // URL: PUT http://localhost:8080/api/products/1
     @PutMapping("/{id}")
-    public ResponseEntity<Product> updateProduct(@PathVariable Long id, @RequestBody Product productDetails) {
-        return productService.updateProduct(id, productDetails)
-                .map(updatedProduct -> ResponseEntity.ok(updatedProduct))
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    public ResponseEntity<Product> updateProduct(
+            @PathVariable Long id,
+            @Valid @RequestBody Product productDetails) {
+        return ResponseEntity.ok(productService.updateProduct(id, productDetails));
     }
 
     // 5. DELETE - Remove a product by ID
     // URL: DELETE http://localhost:8080/api/products/1
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
-        boolean deleted = productService.deleteProduct(id);
-        if (deleted) {
-            return ResponseEntity.noContent().build();
-        }
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        productService.deleteProduct(id);
+        return ResponseEntity.noContent().build();
     }
 }
