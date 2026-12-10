@@ -1,5 +1,8 @@
 package com.ecommerce.service;
 
+import com.ecommerce.dto.DtoMapper;
+import com.ecommerce.dto.ProductRequest;
+import com.ecommerce.dto.ProductResponse;
 import com.ecommerce.exception.ResourceNotFoundException;
 import com.ecommerce.model.Category;
 import com.ecommerce.model.Product;
@@ -9,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ProductService {
@@ -22,51 +26,64 @@ public class ProductService {
         this.categoryRepository = categoryRepository;
     }
 
-    // Get all products with pagination and sorting
-    public Page<Product> getAllProducts(Pageable pageable) {
-        return productRepository.findAll(pageable);
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getAllProducts(Pageable pageable) {
+        return productRepository.findAll(pageable)
+                .map(DtoMapper::toProductResponse);
     }
 
-    // Get product by ID or throw ResourceNotFoundException
-    public Product getProductById(Long id) {
+    @Transactional(readOnly = true)
+    public ProductResponse getProductById(Long id) {
+        return DtoMapper.toProductResponse(getProductEntityById(id));
+    }
+
+    public Product getProductEntityById(Long id) {
         return productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
     }
 
-    // Search products by name with pagination and sorting
-    public Page<Product> searchProductsByName(String name, Pageable pageable) {
-        return productRepository.findByNameContainingIgnoreCase(name, pageable);
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> searchProductsByName(String name, Pageable pageable) {
+        return productRepository.findByNameContainingIgnoreCase(name, pageable)
+                .map(DtoMapper::toProductResponse);
     }
 
-    // Get products belonging to a specific category
-    public Page<Product> getProductsByCategory(Long categoryId, Pageable pageable) {
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getProductsByCategory(Long categoryId, Pageable pageable) {
         if (!categoryRepository.existsById(categoryId)) {
             throw new ResourceNotFoundException("Category not found with id: " + categoryId);
         }
-        return productRepository.findByCategoryId(categoryId, pageable);
+        return productRepository.findByCategoryId(categoryId, pageable)
+                .map(DtoMapper::toProductResponse);
     }
 
-    // Save a new product (resolving category if provided)
-    public Product createProduct(Product product) {
-        product.setId(null);
-        product.setCategory(resolveCategory(product.getCategory()));
-        return productRepository.save(product);
+    @Transactional
+    public ProductResponse createProduct(ProductRequest request) {
+        Category category = resolveCategory(request.categoryId());
+        Product product = new Product(
+                request.name().trim(),
+                request.description(),
+                request.price(),
+                request.stockQuantity(),
+                category
+        );
+        return DtoMapper.toProductResponse(productRepository.save(product));
     }
 
-    // Update an existing product
-    public Product updateProduct(Long id, Product productDetails) {
-        Product existingProduct = getProductById(id);
-        existingProduct.setName(productDetails.getName());
-        existingProduct.setDescription(productDetails.getDescription());
-        existingProduct.setPrice(productDetails.getPrice());
-        existingProduct.setStockQuantity(productDetails.getStockQuantity());
-        if (productDetails.getCategory() != null) {
-            existingProduct.setCategory(resolveCategory(productDetails.getCategory()));
+    @Transactional
+    public ProductResponse updateProduct(Long id, ProductRequest request) {
+        Product existingProduct = getProductEntityById(id);
+        existingProduct.setName(request.name().trim());
+        existingProduct.setDescription(request.description());
+        existingProduct.setPrice(request.price());
+        existingProduct.setStockQuantity(request.stockQuantity());
+        if (request.categoryId() != null) {
+            existingProduct.setCategory(resolveCategory(request.categoryId()));
         }
-        return productRepository.save(existingProduct);
+        return DtoMapper.toProductResponse(productRepository.save(existingProduct));
     }
 
-    // Delete a product by ID
+    @Transactional
     public void deleteProduct(Long id) {
         if (!productRepository.existsById(id)) {
             throw new ResourceNotFoundException("Product not found with id: " + id);
@@ -74,11 +91,11 @@ public class ProductService {
         productRepository.deleteById(id);
     }
 
-    private Category resolveCategory(Category category) {
-        if (category == null || category.getId() == null) {
+    private Category resolveCategory(Long categoryId) {
+        if (categoryId == null) {
             return null;
         }
-        return categoryRepository.findById(category.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + category.getId()));
+        return categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + categoryId));
     }
 }

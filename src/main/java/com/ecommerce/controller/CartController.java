@@ -1,10 +1,9 @@
 package com.ecommerce.controller;
 
-import com.ecommerce.model.Cart;
+import com.ecommerce.dto.CartItemRequest;
+import com.ecommerce.dto.CartResponse;
 import com.ecommerce.service.CartService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,20 +18,19 @@ public class CartController {
     }
 
     @GetMapping("/{userId}")
-    public ResponseEntity<Cart> getCart(@PathVariable Long userId) {
+    public ResponseEntity<CartResponse> getCart(@PathVariable Long userId) {
         return ResponseEntity.ok(cartService.getCartByUserId(userId));
     }
 
     @PostMapping("/{userId}/items")
-    public ResponseEntity<Cart> addItemToCart(
+    public ResponseEntity<CartResponse> addItemToCart(
             @PathVariable Long userId,
             @Valid @RequestBody CartItemRequest request) {
-        return ResponseEntity.ok(
-                cartService.addItemToCart(userId, request.getProductId(), request.getQuantity()));
+        return ResponseEntity.ok(cartService.addItemToCart(userId, request));
     }
 
     @PutMapping("/{userId}/items/{productId}")
-    public ResponseEntity<Cart> updateItemQuantity(
+    public ResponseEntity<CartResponse> updateItemQuantity(
             @PathVariable Long userId,
             @PathVariable Long productId,
             @RequestParam int quantity) {
@@ -40,47 +38,14 @@ public class CartController {
     }
 
     @DeleteMapping("/{userId}/items/{productId}")
-    public ResponseEntity<Cart> removeItemFromCart(
+    public ResponseEntity<CartResponse> removeItemFromCart(
             @PathVariable Long userId,
             @PathVariable Long productId) {
         return ResponseEntity.ok(cartService.removeItemFromCart(userId, productId));
     }
 
     @DeleteMapping("/{userId}")
-    public ResponseEntity<Cart> clearCart(@PathVariable Long userId) {
+    public ResponseEntity<CartResponse> clearCart(@PathVariable Long userId) {
         return ResponseEntity.ok(cartService.clearCart(userId));
-    }
-
-    public static class CartItemRequest {
-
-        @NotNull(message = "Product ID is required")
-        private Long productId;
-
-        @Min(value = 1, message = "Quantity must be at least 1")
-        private int quantity = 1;
-
-        public CartItemRequest() {
-        }
-
-        public CartItemRequest(Long productId, int quantity) {
-            this.productId = productId;
-            this.quantity = quantity;
-        }
-
-        public Long getProductId() {
-            return productId;
-        }
-
-        public void setProductId(Long productId) {
-            this.productId = productId;
-        }
-
-        public int getQuantity() {
-            return quantity;
-        }
-
-        public void setQuantity(int quantity) {
-            this.quantity = quantity;
-        }
     }
 }

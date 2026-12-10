@@ -1,11 +1,16 @@
 package com.ecommerce.service;
 
+import com.ecommerce.dto.DtoMapper;
+import com.ecommerce.dto.UserRequest;
+import com.ecommerce.dto.UserResponse;
+import com.ecommerce.dto.UserUpdateRequest;
 import com.ecommerce.exception.DuplicateResourceException;
 import com.ecommerce.exception.ResourceNotFoundException;
 import com.ecommerce.model.User;
 import com.ecommerce.model.UserRole;
 import com.ecommerce.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -18,45 +23,60 @@ public class UserService {
         this.userRepository = userRepository;
     }
 
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
+    @Transactional(readOnly = true)
+    public List<UserResponse> getAllUsers() {
+        return userRepository.findAll().stream()
+                .map(DtoMapper::toUserResponse)
+                .toList();
     }
 
-    public User getUserById(Long id) {
+    @Transactional(readOnly = true)
+    public UserResponse getUserById(Long id) {
+        return DtoMapper.toUserResponse(getUserEntityById(id));
+    }
+
+    public User getUserEntityById(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
     }
 
-    public User createUser(User user) {
-        String normalizedEmail = user.getEmail().trim().toLowerCase();
+    @Transactional
+    public UserResponse createUser(UserRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new DuplicateResourceException("Email already registered: " + normalizedEmail);
         }
-        user.setId(null);
-        user.setEmail(normalizedEmail);
-        if (user.getRole() == null) {
-            user.setRole(UserRole.CUSTOMER);
-        }
-        return userRepository.save(user);
+        User user = new User(
+                request.name().trim(),
+                normalizedEmail,
+                request.password(),
+                request.address(),
+                request.role() != null ? request.role() : UserRole.CUSTOMER
+        );
+        return DtoMapper.toUserResponse(userRepository.save(user));
     }
 
-    public User updateUser(Long id, User userDetails) {
-        User existing = getUserById(id);
-        String normalizedEmail = userDetails.getEmail().trim().toLowerCase();
+    @Transactional
+    public UserResponse updateUser(Long id, UserUpdateRequest request) {
+        User existing = getUserEntityById(id);
+        String normalizedEmail = request.email().trim().toLowerCase();
         if (!existing.getEmail().equalsIgnoreCase(normalizedEmail)
                 && userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new DuplicateResourceException("Email already registered: " + normalizedEmail);
         }
-        existing.setName(userDetails.getName());
+        existing.setName(request.name().trim());
         existing.setEmail(normalizedEmail);
-        existing.setPassword(userDetails.getPassword());
-        existing.setAddress(userDetails.getAddress());
-        if (userDetails.getRole() != null) {
-            existing.setRole(userDetails.getRole());
+        if (request.password() != null && !request.password().isBlank()) {
+            existing.setPassword(request.password());
         }
-        return userRepository.save(existing);
+        existing.setAddress(request.address());
+        if (request.role() != null) {
+            existing.setRole(request.role());
+        }
+        return DtoMapper.toUserResponse(userRepository.save(existing));
     }
 
+    @Transactional
     public void deleteUser(Long id) {
         if (!userRepository.existsById(id)) {
             throw new ResourceNotFoundException("User not found with id: " + id);

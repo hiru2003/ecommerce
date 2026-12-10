@@ -1,5 +1,8 @@
 package com.ecommerce.service;
 
+import com.ecommerce.dto.CartItemRequest;
+import com.ecommerce.dto.CartResponse;
+import com.ecommerce.dto.DtoMapper;
 import com.ecommerce.exception.BadRequestException;
 import com.ecommerce.exception.ResourceNotFoundException;
 import com.ecommerce.model.Cart;
@@ -26,21 +29,20 @@ public class CartService {
         this.productService = productService;
     }
 
-    public Cart getCartByUserId(Long userId) {
-        User user = userService.getUserById(userId);
-        return cartRepository.findByUserId(userId)
-                .orElseGet(() -> cartRepository.save(new Cart(user)));
+    public CartResponse getCartByUserId(Long userId) {
+        return DtoMapper.toCartResponse(getOrCreateCartEntity(userId));
     }
 
-    public Cart addItemToCart(Long userId, Long productId, int quantity) {
+    public CartResponse addItemToCart(Long userId, CartItemRequest request) {
+        int quantity = request.quantity();
         if (quantity < 1) {
             throw new BadRequestException("Quantity must be at least 1");
         }
 
-        Cart cart = getCartByUserId(userId);
-        Product product = productService.getProductById(productId);
+        Cart cart = getOrCreateCartEntity(userId);
+        Product product = productService.getProductEntityById(request.productId());
 
-        Optional<CartItem> existingItemOpt = findCartItem(cart, productId);
+        Optional<CartItem> existingItemOpt = findCartItem(cart, product.getId());
         int newQuantity = existingItemOpt.map(item -> item.getQuantity() + quantity).orElse(quantity);
 
         if (newQuantity > product.getStockQuantity()) {
@@ -55,11 +57,11 @@ public class CartService {
             cart.getItems().add(new CartItem(cart, product, quantity));
         }
 
-        return cartRepository.save(cart);
+        return DtoMapper.toCartResponse(cartRepository.save(cart));
     }
 
-    public Cart updateItemQuantity(Long userId, Long productId, int quantity) {
-        Cart cart = getCartByUserId(userId);
+    public CartResponse updateItemQuantity(Long userId, Long productId, int quantity) {
+        Cart cart = getOrCreateCartEntity(userId);
         CartItem item = findCartItem(cart, productId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Product id " + productId + " is not in the cart"));
@@ -67,7 +69,7 @@ public class CartService {
         if (quantity <= 0) {
             cart.getItems().remove(item);
         } else {
-            Product product = productService.getProductById(productId);
+            Product product = productService.getProductEntityById(productId);
             if (quantity > product.getStockQuantity()) {
                 throw new BadRequestException(
                         "Insufficient stock for product '" + product.getName()
@@ -76,22 +78,28 @@ public class CartService {
             item.setQuantity(quantity);
         }
 
-        return cartRepository.save(cart);
+        return DtoMapper.toCartResponse(cartRepository.save(cart));
     }
 
-    public Cart removeItemFromCart(Long userId, Long productId) {
-        Cart cart = getCartByUserId(userId);
+    public CartResponse removeItemFromCart(Long userId, Long productId) {
+        Cart cart = getOrCreateCartEntity(userId);
         CartItem item = findCartItem(cart, productId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Product id " + productId + " is not in the cart"));
         cart.getItems().remove(item);
-        return cartRepository.save(cart);
+        return DtoMapper.toCartResponse(cartRepository.save(cart));
     }
 
-    public Cart clearCart(Long userId) {
-        Cart cart = getCartByUserId(userId);
+    public CartResponse clearCart(Long userId) {
+        Cart cart = getOrCreateCartEntity(userId);
         cart.getItems().clear();
-        return cartRepository.save(cart);
+        return DtoMapper.toCartResponse(cartRepository.save(cart));
+    }
+
+    private Cart getOrCreateCartEntity(Long userId) {
+        User user = userService.getUserEntityById(userId);
+        return cartRepository.findByUserId(userId)
+                .orElseGet(() -> cartRepository.save(new Cart(user)));
     }
 
     private Optional<CartItem> findCartItem(Cart cart, Long productId) {

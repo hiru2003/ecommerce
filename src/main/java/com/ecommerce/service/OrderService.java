@@ -1,5 +1,8 @@
 package com.ecommerce.service;
 
+import com.ecommerce.dto.CheckoutRequest;
+import com.ecommerce.dto.DtoMapper;
+import com.ecommerce.dto.OrderResponse;
 import com.ecommerce.exception.BadRequestException;
 import com.ecommerce.exception.ResourceNotFoundException;
 import com.ecommerce.model.Cart;
@@ -40,8 +43,8 @@ public class OrderService {
     }
 
     @Transactional
-    public Order placeOrder(Long userId, String shippingAddress) {
-        User user = userService.getUserById(userId);
+    public OrderResponse placeOrder(Long userId, CheckoutRequest request) {
+        User user = userService.getUserEntityById(userId);
         Cart cart = cartRepository.findByUserId(userId)
                 .orElseThrow(() -> new BadRequestException("Cart is empty for user id: " + userId));
 
@@ -49,8 +52,9 @@ public class OrderService {
             throw new BadRequestException("Cannot place order with an empty cart");
         }
 
-        String resolvedAddress = (shippingAddress != null && !shippingAddress.trim().isEmpty())
-                ? shippingAddress.trim()
+        String requestedAddress = request != null ? request.shippingAddress() : null;
+        String resolvedAddress = (requestedAddress != null && !requestedAddress.trim().isEmpty())
+                ? requestedAddress.trim()
                 : user.getAddress();
 
         if (resolvedAddress == null || resolvedAddress.trim().isEmpty()) {
@@ -90,26 +94,30 @@ public class OrderService {
         cart.getItems().clear();
         cartRepository.save(cart);
 
-        return savedOrder;
+        return DtoMapper.toOrderResponse(savedOrder);
     }
 
-    public Page<Order> getAllOrders(Pageable pageable) {
-        return orderRepository.findAll(pageable);
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> getAllOrders(Pageable pageable) {
+        return orderRepository.findAll(pageable)
+                .map(DtoMapper::toOrderResponse);
     }
 
-    public Order getOrderById(Long id) {
-        return orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+    @Transactional(readOnly = true)
+    public OrderResponse getOrderById(Long id) {
+        return DtoMapper.toOrderResponse(getOrderEntityById(id));
     }
 
-    public Page<Order> getOrdersByUserId(Long userId, Pageable pageable) {
-        userService.getUserById(userId);
-        return orderRepository.findByUserId(userId, pageable);
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> getOrdersByUserId(Long userId, Pageable pageable) {
+        userService.getUserEntityById(userId);
+        return orderRepository.findByUserId(userId, pageable)
+                .map(DtoMapper::toOrderResponse);
     }
 
     @Transactional
-    public Order updateOrderStatus(Long orderId, OrderStatus newStatus) {
-        Order order = getOrderById(orderId);
+    public OrderResponse updateOrderStatus(Long orderId, OrderStatus newStatus) {
+        Order order = getOrderEntityById(orderId);
         OrderStatus currentStatus = order.getStatus();
 
         if (currentStatus == OrderStatus.CANCELLED && newStatus != OrderStatus.CANCELLED) {
@@ -126,6 +134,11 @@ public class OrderService {
         }
 
         order.setStatus(newStatus);
-        return orderRepository.save(order);
+        return DtoMapper.toOrderResponse(orderRepository.save(order));
+    }
+
+    private Order getOrderEntityById(Long id) {
+        return orderRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
     }
 }
