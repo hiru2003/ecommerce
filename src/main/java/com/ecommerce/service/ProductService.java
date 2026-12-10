@@ -1,7 +1,9 @@
 package com.ecommerce.service;
 
 import com.ecommerce.exception.ResourceNotFoundException;
+import com.ecommerce.model.Category;
 import com.ecommerce.model.Product;
+import com.ecommerce.repository.CategoryRepository;
 import com.ecommerce.repository.ProductRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -12,10 +14,12 @@ import org.springframework.stereotype.Service;
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
 
     @Autowired
-    public ProductService(ProductRepository productRepository) {
+    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository) {
         this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     // Get all products with pagination and sorting
@@ -34,9 +38,18 @@ public class ProductService {
         return productRepository.findByNameContainingIgnoreCase(name, pageable);
     }
 
-    // Save a new product
+    // Get products belonging to a specific category
+    public Page<Product> getProductsByCategory(Long categoryId, Pageable pageable) {
+        if (!categoryRepository.existsById(categoryId)) {
+            throw new ResourceNotFoundException("Category not found with id: " + categoryId);
+        }
+        return productRepository.findByCategoryId(categoryId, pageable);
+    }
+
+    // Save a new product (resolving category if provided)
     public Product createProduct(Product product) {
         product.setId(null);
+        product.setCategory(resolveCategory(product.getCategory()));
         return productRepository.save(product);
     }
 
@@ -47,6 +60,9 @@ public class ProductService {
         existingProduct.setDescription(productDetails.getDescription());
         existingProduct.setPrice(productDetails.getPrice());
         existingProduct.setStockQuantity(productDetails.getStockQuantity());
+        if (productDetails.getCategory() != null) {
+            existingProduct.setCategory(resolveCategory(productDetails.getCategory()));
+        }
         return productRepository.save(existingProduct);
     }
 
@@ -56,5 +72,13 @@ public class ProductService {
             throw new ResourceNotFoundException("Product not found with id: " + id);
         }
         productRepository.deleteById(id);
+    }
+
+    private Category resolveCategory(Category category) {
+        if (category == null || category.getId() == null) {
+            return null;
+        }
+        return categoryRepository.findById(category.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + category.getId()));
     }
 }

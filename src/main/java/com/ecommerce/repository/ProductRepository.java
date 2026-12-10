@@ -11,4 +11,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     // Search products by name containing keyword (case-insensitive) with pagination & sorting
     Page<Product> findByNameContainingIgnoreCase(String name, Pageable pageable);
+
+    // Filter products by category ID with pagination & sorting
+    Page<Product> findByCategoryId(Long categoryId, Pageable pageable);
 }

@@ -23,15 +23,20 @@ public class ProductController {
         this.productService = productService;
     }
 
-    // 1. GET all products (supports pagination, sorting, and optional ?name=... search)
+    // 1. GET all products (supports pagination, sorting, ?name=... search, or ?categoryId=... filter)
     // Example: GET http://localhost:8080/api/products?page=0&size=5&sort=price,asc
     // Example: GET http://localhost:8080/api/products?name=headset&page=0&size=5
+    // Example: GET http://localhost:8080/api/products?categoryId=1
     @GetMapping
     public ResponseEntity<Page<Product>> getAllProducts(
             @RequestParam(required = false) String name,
+            @RequestParam(required = false) Long categoryId,
             @PageableDefault(size = 10, sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
         if (name != null && !name.trim().isEmpty()) {
             return ResponseEntity.ok(productService.searchProductsByName(name.trim(), pageable));
+        }
+        if (categoryId != null) {
+            return ResponseEntity.ok(productService.getProductsByCategory(categoryId, pageable));
         }
         return ResponseEntity.ok(productService.getAllProducts(pageable));
     }
