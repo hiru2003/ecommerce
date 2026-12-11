@@ -52,7 +52,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
             }
         } catch (Exception ignored) {
-            // Invalid or expired tokens leave SecurityContext empty so Spring Security returns 401
+            // Invalid or expired tokens leave SecurityContext empty so Spring Security returns 401..
         }
 
         filterChain.doFilter(request, response);
